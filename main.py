@@ -67,136 +67,76 @@ def log_experiment(
 
         f.write(f"{separator}\n\n")
 
-sys.stdout = open("output.txt", "w", buffering=1)
-sys.stderr = sys.stdout
+"""
+spec_files = list(SPEC_DIR.glob("*.pt"))
 
-# create a list of Path objects, each representing a directory path for a .wav file in the dataset
-"""audio_dir = Path('/Users/jinglis/Documents/PhD/Deep Learning for Audio and Music/teaching_material/TinySOL')
-with open(audio_dir / 'TinySOL_metadata.csv', "r", newline="") as f:
-    csv_file = csv.DictReader(f)
-    audio_paths = [audio_dir / row['Path'] for row in csv_file if row['Path']]"""
+spec_data = []
 
+from pathlib import Path
+import torchaudio
+import wave
 
-audio_dirs = [
-    Path("/Users/jinglis/Desktop/Desktop - James’s MacBook Pro/packs/dave-parkinson-trance-essentials-vol-2-full-pack/DPTE2 Drum Loops"),
-    Path("/Users/jinglis/Desktop/Desktop - James’s MacBook Pro/packs/Freshly Squeezed Samples - Dave Parkinson Trance Essentials/DPTE Drum Loops/DPTE Drum Loops - 140 BPM"),
-    Path("/Users/jinglis/Documents/PhD/Deep Learning for Audio and Music/generative_audio/DPTE Drum Loops - 140 BPM - converted")
-]
+DATASET_DIR = Path("/Users/jinglis/Downloads/edm_tech_drm_wav")
 
-num_files = sum(1 for p in Path("/Users/jinglis/Documents/PhD/Deep Learning for Audio and Music/generative_audio/DPTE Drum Loops - 140 BPM - converted").iterdir() if p.is_file())
+shortest_duration = float("inf")
+shortest_file = None
 
-print(num_files)
-skip_dirs = {"DPTE2 Snare Builds", "DPTE2 Percussion FX Loops"}
+durations = []
 
-two_bar_files_by_dir = []
-
-folder = Path("/Users/jinglis/Documents/PhD/Deep Learning for Audio and Music/generative_audio/DPTE Drum Loops - 140 BPM - converted")
-
-durations = Counter()
-
-for path in folder.glob("*.wav"):
-    info = sf.info(str(path))
-    duration = info.frames / info.samplerate
-
-    # Round to 2 decimal places to group near-identical durations
-    durations[round(duration, 5)] += 1
-
-for duration, count in sorted(durations.items()):
-    print(f"{duration:.5f} seconds: {count} files")
-
-
-""""# The parent containing the 32–39 BPM folders
-loops_root = audio_dirs[1].parent
-
-target_bpm = 140
-source_bpms = range(134, 140)
-
-# Allow for small differences in file duration
-duration_tolerance = 0.03  # 3%
-
-# Save converted files separately
-output_folder = Path("/Users/jinglis/Documents/PhD/Deep Learning for Audio and Music/generative_audio/DPTE Drum Loops - 140 BPM - converted")
-output_folder.mkdir(parents=True, exist_ok=True)
-
-converted = []
-skipped = []
-
-for bpm in source_bpms:
-    source_folder = loops_root / f"DPTE Drum Loops - {bpm} BPM"
-
-    if not source_folder.exists():
-        print(f"Folder not found: {source_folder}")
+for wav_path in DATASET_DIR.rglob("*"):
+    if wav_path.suffix.lower() != ".wav":
         continue
 
-    expected_duration = 8 * 60 / bpm
+    try:
+        with wave.open(str(wav_path), "rb") as wav:
+            duration = wav.getnframes() / wav.getframerate()
 
-    wav_files = list(source_folder.rglob("*.wav"))
-    wav_files += list(source_folder.rglob("*.WAV"))
+        durations.append((duration, wav_path))
 
-    print(f"\n{bpm} BPM: checking {len(wav_files)} files")
+    except Exception as e:
+        print(f"Could not read {wav_path.name}: {e}")
 
-    for wav_path in wav_files:
-        try:
-            info = sf.info(str(wav_path))
-            duration = info.frames / info.samplerate
+durations.sort(key=lambda x: x[0])
 
-            # Is this approximately two bars long?
-            relative_error = abs(duration - expected_duration) / expected_duration
+print("\n20 shortest samples:")
+for duration, path in durations[:20]:
+    print(f"{duration:.3f}s  {path.name}")
 
-            if relative_error > duration_tolerance:
-                skipped.append((wav_path.name, duration, bpm))
-                continue
-
-            # Read audio, retaining its original sample rate
-            audio, sr = sf.read(str(wav_path), dtype="float32",
-                                always_2d=True)
-
-            # librosa expects (channels, samples) for multichannel audio
-            audio = audio.T
-
-            # rate > 1 speeds up; preserve the pitch
-            rate = target_bpm / bpm
-            sped_up = librosa.effects.time_stretch(audio, rate=rate)
-
-            # Return to (samples, channels) for soundfile
-            sped_up = sped_up.T
-
-            # Include source BPM in the filename
-            output_name = f"{bpm}BPM_{wav_path.stem}.wav"
-            output_path = output_folder / output_name
-
-            sf.write(str(output_path), sped_up, sr)
-
-            converted.append(
-                (wav_path.name, bpm, duration,
-                 len(sped_up) / sr, output_path)
-            )
-
-            print(
-                f"  Converted: {wav_path.name} "
-                f"({duration:.2f}s -> {len(sped_up) / sr:.2f}s)"
-            )
-
-        except Exception as exc:
-            print(f"  Error processing {wav_path.name}: {exc}")
+print("\nShortest sample:")
+print(f"{durations[0][1].name}: {durations[0][0]:.3f} seconds")
 
 
-print("\n========== SUMMARY ==========")
-print(f"Converted: {len(converted)}")
-print(f"Skipped (not two bars): {len(skipped)}")
-print(f"Output folder: {output_folder}")
-if skipped:
-    print("\nSkipped files:")
-    for name, duration, bpm in skipped:
-        expected = 8 * 60 / bpm
-        print(
-            f"  {name}: {duration:.2f}s "
-            f"(expected {expected:.2f}s at {bpm} BPM)"
-        )
+for i, path in enumerate(spec_files):
+
+    data = torch.load(path, map_location="cpu", weights_only=True)
+
+    # Handle either a tensor or a dictionary
+    if isinstance(data, dict):
+        spec = data["spectrogram"]
+    else:
+        spec = data
+
+    if (i + 1) % 100 == 0:
+        print(f"Processed {i + 1}/{len(spec_files)}")
+
+    if isinstance(data, dict):
+        spec = data["spectrogram"]
+    else:
+        spec = data
+
+    spec_data.append(spec.float())
+
+norm_data = torch.stack(spec_data).unsqueeze(1)
 
 """
 
+audio_dirs = [
+    Path("/Users/jinglis/Documents/PhD/Deep Learning for Audio and Music/edmtech/processed_140bpm_2bar")
+]
 
+skip_dirs = {"DPTE2 Snare Builds", "DPTE2 Percussion FX Loops"}
+
+two_bar_files_by_dir = []
 
 for audio_dir in audio_dirs:
     two_bar_files = []
@@ -221,7 +161,8 @@ for audio_dir in audio_dirs:
 
     print(f"\n{audio_dir.name}: {len(two_bar_files)} two-bar loops")
 
-audio_paths = two_bar_files_by_dir[0] + two_bar_files_by_dir[1] + two_bar_files_by_dir[2]
+
+audio_paths = two_bar_files_by_dir[0]
 
 print(f"Total two-bar loops: {len(audio_paths)}")
 
@@ -245,7 +186,7 @@ output_dir = "/Users/jinglis/Documents/PhD/Deep Learning for Audio and Music/gen
 data = DataProcessor(audio_paths, output_dir, samplerate, window_duration, hop_duration, audio_duration, device)
 spec_data = data.convert_to_spectrograms()
 
-norm_data = torch.stack([data.normalise_specgram(specgram) for specgram in spec_data]).unsqueeze(1)
+norm_data = torch.stack([specgram for specgram in spec_data]).float().unsqueeze(1)
 
 
 batch_size = 16
@@ -285,7 +226,7 @@ ckpt = torch.load("vae_model_DPTE_vae3.pth", map_location=device)
 state = ckpt["model_state_dict"] if isinstance(ckpt, dict) and "model_state_dict" in ckpt else ckpt
 model.load_state_dict(state)
 
-losses, loss_terms = trainer.train_test_sample(model, optimizer, data_loader, data_loader, epochs=20, num_samples=0, latent_dim=latent_dim)
+losses, loss_terms = trainer.train_test_sample(model, optimizer, data_loader, data_loader, epochs=10, num_samples=0, latent_dim=latent_dim)
 torch.save(model.state_dict(), "vae_model_DPTE_vae3.pth")
 
 print(losses, loss_terms)

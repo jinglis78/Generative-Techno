@@ -23,7 +23,7 @@ from torch.utils.data import DataLoader, TensorDataset, random_split
 # ----------------------------------------------------------------------------
 # Settings
 # ----------------------------------------------------------------------------
-TRAIN = True                                  # False: load CKPT_PATH instead of training
+TRAIN = False                        # False: load CKPT_PATH instead of training
 CKPT_PATH = "token_transformer_cd3_beat.pth"
 TOKENS_PATH = "codec_tokens.pt"               # pre-computed EnCodec tokens, (N, n_codebooks, T)
 
@@ -212,7 +212,8 @@ for n in (1, 2):
     decode_to_wav(first_sample[:n], f"gen_{n}cb.wav")
 
 # Grid of sampling settings, several seeded samples each, decoded with all K codebooks.
-settings = [(0.6, 100), (1.0, 250), (0.9, 100), (0.8, 50)]    # (temperature, top_k)
+#settings = [(0.6, 100), (1.0, 250), (0.9, 100), (0.8, 50)]    # (temperature, top_k)
+settings = [(1.2, 300)] 
 n_per_setting = 3
 
 for temp, tk in settings:

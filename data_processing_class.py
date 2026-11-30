@@ -78,40 +78,68 @@ class DataProcessor:
 
     def extract_spectrogram(self, audio_path, window_size, hop_size, samplerate, n_fft=None):
         samples, original_rate = torchaudio.load(audio_path)
-        mono_samples = samples.mean(dim=0, keepdim=False)
-        resampled_audio = taF.resample(mono_samples, original_rate, samplerate)
+        mono_samples = samples.mean(dim=0)
+        if original_rate != samplerate:
+            mono_samples = taF.resample(mono_samples,original_rate,samplerate)
         if n_fft is None:
             n_fft = window_size
-        specgram = torch.stft(
-            resampled_audio, 
+        window = torch.hann_window(window_size, device=mono_samples.device)
+        stft = torch.stft(
+            mono_samples, 
             n_fft=window_size, 
-            window=torch.hann_window(window_size), 
+            window=window, 
             hop_length=hop_size, 
             normalized=False, 
             return_complex=True).abs().squeeze()
-        dB_specgram = 20 * torch.log10(specgram.clamp(min=1e-5))
-        #dB_specgram = taF.amplitude_to_DB(specgram, multiplier=20, amin=1e-5, db_multiplier=specgram.max().log10())
-        return dB_specgram
+        
+        magnitude = stft.abs()
+
+        # Convert to dB
+        spec_db = 20 * torch.log10(magnitude.clamp(min=1e-5))
+
+        return spec_db
+    
     
     # convert the dataset to spectrograms
     def convert_to_spectrograms(self):
-        print (self.specgrams_path, self.specgrams_path.exists())
-        spec_data = None
+
+        print(self.specgrams_path, self.specgrams_path.exists())
+
         if self.specgrams_path.exists():
-            with open(self.specgrams_path, 'rb') as f:
-                spec_data = pickle.load(f)
+            spec_data = torch.load(self.specgrams_path, map_location="cpu", weights_only=True)
+
         else:
-            spec_data = torch.full((self.num_files, self.num_bins, self.num_frames), -100) # for storing spectrograms
+
+            # Store directly as float16
+            spec_data = torch.zeros((self.num_files, self.num_bins, self.num_frames))
+
             for i, audio_path in enumerate(self.audio_paths):
+
+                if i > 6000:
+                    continue
                 if i % 100 == 0:
                     print(f'Processing file {i+1}/{self.num_files}')
-                specgram = self.extract_spectrogram(audio_path, self.window_size, self.hop_size, self.samplerate)
-                spec_data[i, :, :specgram.shape[1]] = specgram[:, :self.num_frames] # truncate if necessary
-            with open(self.specgrams_path, 'wb') as f:
-                pickle.dump(spec_data, f)
+
+                specgram = self.extract_spectrogram( audio_path, self.window_size, self.hop_size, self.samplerate)
+
+                # Clip to [-100, 0] dB
+                specgram = specgram.clamp(-100, 0)
+
+                # Normalise to [0, 1]
+                specgram = (specgram + 100) / 100
+
+                # Store as float16
+                spec_data[i, :, :] = specgram[
+                    :, :self.num_frames
+                ]
+
+            torch.save(spec_data, self.specgrams_path)
 
         self.spec_min = spec_data.min()
         self.spec_max = spec_data.max()
+
+        print("spec_min:", self.spec_min)
+        print("spec_max:", self.spec_max)
 
         return spec_data
 

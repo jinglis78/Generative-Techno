@@ -17,7 +17,7 @@ class VAEBaseClass:
         freq = F.l1_loss(recon_x[:, :, 1:] - recon_x[:, :, :-1],
                         x[:, :, 1:] - x[:, :, :-1])
         self.loss_terms = (recon.item(), freq.item(), kl.item())
-        return recon + 100 * freq + self.beta * kl
+        return recon + self.beta * kl
     
     def train(self, epoch, model, optimizer, data_loader, log_interval=100):
         model.train()
