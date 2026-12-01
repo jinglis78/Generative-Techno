@@ -6,7 +6,7 @@ __pycache__/
 *.pth
 *.pt
 *.txt
-*.wav
+gen*.wav
 dpte.py
 
 # Generated audio and spectrograms

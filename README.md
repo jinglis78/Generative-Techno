@@ -10,25 +10,16 @@ The generated samples illustrate two complementary aspects of the project: gener
 
 These samples retain recognisable rhythmic and timbral characteristics of the source material.
 
-| Sample | Description |
-|---|---|
-| `gen_t0.6_k100_s0.wav` | Generated techno drum loop |
-| `gen_t1_k300_s1.wav` | Generated techno drum loop |
 
-[Listen to gen_t0.6_k100_s0.wav](./gen_t0.6_k100_s0.wav)  
-[Listen to gen_t1_k300_s1.wav](./gen_t1_k300_s1.wav)
+[Sample 1](./real_t0.6_k100_s0.wav)  
+[Sample 2](./real_t1_k300_s1.wav)
 
 ### Experimental generations
 
 These samples explore a more adventurous sonic space, producing unconventional and IDM-like textures that differ considerably from the original training material.
 
-| Sample | Description |
-|---|---|
-| `gen_t1.1_k300_s1.wav` | Experimental, IDM-influenced generation |
-| `gen_t1.2_k300_s2.wav` | Experimental, IDM-influenced generation |
-
-[Listen to gen_t1.1_k300_s1.wav](./gen_t1.1_k300_s1.wav)  
-[Listen to gen_t1.2_k300_s2.wav](./gen_t1.2_k300_s2.wav)
+[Sample 3](./exper_t1.1_k300_s1.wav)  
+[Sample 4](./exper_t1.2_k300_s2.wav)
 
 ## Generative models
 
