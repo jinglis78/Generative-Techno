@@ -213,12 +213,12 @@ for n in (1, 2):
 
 # Grid of sampling settings, several seeded samples each, decoded with all K codebooks.
 #settings = [(0.6, 100), (1.0, 250), (0.9, 100), (0.8, 50)]    # (temperature, top_k)
-settings = [(1.2, 300)] 
-n_per_setting = 3
+settings = [(1, 300)] 
+n_per_setting = 4
 
 for temp, tk in settings:
     for i in range(n_per_setting):
-        torch.manual_seed(i)                          # same seeds across settings for fairer comparison
+        torch.manual_seed(i+30)                          # same seeds across settings for fairer comparison
         last_sample = undo_delay(generate(model, T=T, temperature=temp, top_k=tk))   # (K, T)
         decode_to_wav(last_sample, f"gen_t{temp}_k{tk}_s{i}.wav")
 

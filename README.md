@@ -1,39 +1,109 @@
-# Generative techno drum loops
+# Generative Techno
 
-Experiments in generating two-bar 140 BPM techno drum loops with three different models:
+Experiments in generative modelling of electronic music, focusing on two-bar, 140 BPM techno drum loops. The project explores several approaches to audio generation, comparing different neural architectures and audio representations, from spectrogram-based latent-variable models to discrete neural audio codecs and diffusion models.
 
-| Model | Script | Descripton |
-|----------|--------|-----------------------|
-| Convolutional VAE | `main.py` | Uses a strided convolutional VAE to model |
-| Frame transformer | `transformer.py` | Give a history of frames, predicts the next frame. | `FrameTransformer` |
-| Codec-token transformer | `transformer_codec.py` | EnCodec tokens (3 codebooks) | `TokenTransformer` |
+## Generated audio
 
-The models are trained on approximately a local dataset of approximately 2000 two-bar 140 BPM techno drum loops. 
-This dataset is **not** in this repo, the samples are obtained from the Dave Parkinson Trance Essentials sample packs.
-The raw `.wav` files are converted to dB magnitude spectrograms, and each model is trained to reproduce the spectrograms.
+The generated samples illustrate two complementary aspects of the project: generating recognisable techno drum patterns and exploring more unconventional sounds that depart from the characteristics of the training data.
 
-The convolutional VAE and frame transformer models suffer from ``metallic-sounding'' reconstructed and generated audio. 
-This was not an artifact of the spectrogram-to-waveform conversion via Griffin-Lim, as the reconstructed/generated spectrograms show a smoother, less-noisy structure compared to the orginal spectrogram. 
-The original spectrograms do not have the same problem when reconstructed using Griffin-Lim.
+### Techno-oriented generations
 
+These samples retain recognisable rhythmic and timbral characteristics of the source material.
 
-It was seen that the [EnCodec model](https://audiocraft.metademolab.com/encodec.html) is much more effective at reconstructing audio. This model proceeds as follows:
+| Sample | Description |
+|---|---|
+| `gen_t0.6_k100_s0.wav` | Generated techno drum loop |
+| `gen_t1_k300_s1.wav` | Generated techno drum loop |
 
-The encoder first converts audio into a sequence of 128-dimensional latent vectors - there is a single vector for every 13.33 ms.
-Each vectors is converted into 8 discrete integer tokens via 8 codebooks, which contain 1024 learned vectors.
-The model selects the vector in the frist codebook that most closely approximates the original latent vector. 
-The additional codebooks selects the vector that most closely resemble subsequent residuals between the original and codebook latent vectors.
-The decoder uses the 8 selected vectors to form an approximation of the original latent representation, then converts that representation back into a waveform.
+[Listen to gen_t0.6_k100_s0.wav](./gen_t0.6_k100_s0.wav)  
+[Listen to gen_t1_k300_s1.wav](./gen_t1_k300_s1.wav)
 
-The codec-token transformer model uses the encodor and the first `K=3` codebooks from EnCodec to convert each techno loop to a series of codec tokens. The transformer model is trained to reproduce these token sequences. The pretrained decoder turns those tokens into audio. A beat-phase signal is included in the positional encoding, so the model has a direct clock for where it is in the beat instead of learning it.
+### Experimental generations
+
+These samples explore a more adventurous sonic space, producing unconventional and IDM-like textures that differ considerably from the original training material.
+
+| Sample | Description |
+|---|---|
+| `gen_t1.1_k300_s1.wav` | Experimental, IDM-influenced generation |
+| `gen_t1.2_k300_s2.wav` | Experimental, IDM-influenced generation |
+
+[Listen to gen_t1.1_k300_s1.wav](./gen_t1.1_k300_s1.wav)  
+[Listen to gen_t1.2_k300_s2.wav](./gen_t1.2_k300_s2.wav)
+
+## Generative models
+
+The project explores four approaches to generative audio modelling.
+
+| Model | Script | Representation | Approach |
+|---|---|---|---|
+| Convolutional VAE | `main.py`, `vae_model.py` | Magnitude spectrograms | Learns a continuous latent representation of drum loops and generates new samples through decoding |
+| Frame transformer | `transformer.py` | Magnitude spectrograms | Autoregressively predicts successive spectrogram frames from previous frames |
+| Codec-token transformer | `transformer_codec.py` | EnCodec tokens | Autoregressively models discrete neural audio codec representations |
+| Diffusion model | `diffusion.py`, `diffusion_test.py` | Magnitude spectrograms | Learns to reverse a gradual Gaussian noising process to generate new spectrograms |
+
+### Convolutional variational autoencoder
+
+A strided convolutional VAE (`StridedConvVAE`) learns a compressed latent representation of two-bar drum loops. The encoder maps input spectrograms into a latent distribution, while the decoder reconstructs spectrograms from sampled latent vectors.
+
+The training objective combines reconstruction loss, frequency-difference loss and KL divergence. The architecture provides a compact representation in which new samples can be generated by sampling from the latent space.
+
+### Frame-level transformer
+
+A transformer operates directly on spectrogram frames, learning temporal dependencies between successive frames. It is trained to predict the next frame given a history of previous frames, allowing new spectrograms to be generated autoregressively.
+
+### EnCodec token transformer
+
+Rather than modelling spectrograms directly, this approach uses Meta's pretrained EnCodec neural audio codec to represent audio as discrete tokens.
+
+The encoder converts audio into a sequence of latent vectors, which are quantised using multiple learned codebooks. The transformer models the resulting token sequences, and the pretrained EnCodec decoder converts generated tokens back into audio.
+
+The implementation uses the first three codebooks and incorporates beat-phase information into the positional encoding, providing the model with an explicit representation of rhythmic position.
+
+### Diffusion models
+
+Diffusion models provide an alternative approach to generating spectrograms. Rather than directly predicting a complete spectrogram or sampling from a learned latent space, the model learns to progressively remove noise from a corrupted input.
+
+Training uses a denoising diffusion probabilistic model (DDPM). Gaussian noise is added to clean spectrograms according to a predefined noise schedule, and a neural network is trained to predict the noise at randomly sampled diffusion timesteps. Generation starts from Gaussian noise and iteratively applies the learned denoising process.
+
+Two U-Net implementations have been explored:
+
+- **Residual U-Net (`diffusion.py`):** Uses residual convolutional blocks with sinusoidal diffusion-timestep embeddings. The network predicts the added noise at each timestep, with training and sampling implemented using a 1,000-step DDPM schedule.
+- **Attention U-Net (`diffusion_test.py`):** Explores a deeper U-Net architecture with frequency and time coordinate channels, residual blocks and multi-head self-attention at the bottleneck. Training also incorporates exponential moving averages (EMA) of model weights. Generation uses DDIM sampling, reducing the number of sampling steps, followed by Griffin–Lim reconstruction to convert generated magnitude spectrograms into audio.
+
+These implementations explore how diffusion-based generation can model the temporal and spectral structure of drum loops, complementing the VAE and transformer approaches.
+
+## Dataset and preprocessing
+
+The models are trained on a locally assembled dataset of approximately 2,000 two-bar, 140 BPM techno drum loops, sourced from the Dave Parkinson Trance Essentials sample packs. The audio dataset is not included in this repository.
+
+The spectrogram-based models operate on dB magnitude spectrograms derived from the original WAV files. Audio reconstruction uses the Griffin–Lim algorithm.
+
+The `respeed.py` script provides additional dataset preprocessing, using pitch-preserving time-stretching to convert loops from 134–139 BPM to a consistent 140 BPM, extracting exactly two bars from each loop.
+
+For the codec-token transformer, audio is instead represented using the pretrained EnCodec encoder and decoder.
 
 ## Repository layout
 
-| File | Role |
-|------|------|
-| `main.py` | VAE: dataset selection, spectrogram conversion, training, logging, sampling |
-| `vae_model.py` | `StridedConvVAE` (used) and an earlier `GenerativeVAE` (fixed layer sizes; adds per-bin noise from `sigma_vae3.pt` at decode) |
-| `vae_base_class.py` | VAE training loop and loss (L1 reconstruction + frequency-difference term + KL) |
-| `data_processing_class.py` | Load audio, STFT, normalise / denormalise, Griffin-Lim, plot and write files |
-| `transformer.py` | Frame-level transformer on spectrograms: training, teacher-forced reconstruction, autoregressive generation |
-| `transformer_codec.py` | Transformer on EnCodec tokens: delay pattern, beat-phase features, training, sampling, memorisation check |
+| File | Description |
+|---|---|
+| `main.py` | VAE dataset preparation, training, logging and generation |
+| `vae_model.py` | VAE architectures, including `StridedConvVAE` |
+| `vae_base_class.py` | VAE training loop and loss functions |
+| `data_processing_class.py` | Audio loading, STFT, normalisation, Griffin–Lim reconstruction and export |
+| `transformer.py` | Frame-level spectrogram transformer |
+| `transformer_codec.py` | EnCodec token transformer, including beat-phase features |
+| `diffusion.py` | Residual U-Net DDPM implementation |
+| `diffusion_test.py` | Attention-based U-Net, EMA training and DDIM sampling |
+| `respeed.py` | Pitch-preserving tempo normalisation and loop extraction |
+| `dpte.py` | Additional dataset/model processing |
+| `estimatesigma.py` | Estimation of reconstruction noise parameters |
+
+## Motivation
+
+The project began as an exploration of whether neural generative models could learn the structure of electronic drum loops and produce new, musically coherent material.
+
+An important challenge has been the quality of audio reconstructed from magnitude spectrograms. Both the convolutional VAE and frame-level transformer exhibited metallic-sounding artefacts, despite their generated spectrograms appearing relatively smooth. Experiments with EnCodec explored an alternative representation that retains more of the perceptual characteristics of the original audio.
+
+The subsequent exploration of diffusion models provides another avenue for modelling audio structure and generating novel material.
+
+Beyond reproducing the training distribution, an interesting aspect of generative modelling is the ability to explore sounds that are qualitatively different from the source material. The generated examples illustrate both conventional techno-oriented outputs and more experimental, IDM-influenced results.
